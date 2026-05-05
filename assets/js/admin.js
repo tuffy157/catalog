@@ -10,9 +10,13 @@
     loginMessage: document.getElementById("loginMessage"),
     productFormWrap: document.getElementById("productFormWrap"),
     productForm: document.getElementById("productForm"),
+    formTitle: document.getElementById("formTitle"),
+    cancelEditButton: document.getElementById("cancelEditButton"),
+    submitButton: document.getElementById("submitButton"),
     imageInput: document.getElementById("imageInput"),
     brandInput: document.getElementById("brandInput"),
     categoryInput: document.getElementById("categoryInput"),
+    conditionInput: document.getElementById("conditionInput"),
     nameInput: document.getElementById("nameInput"),
     priceInput: document.getElementById("priceInput"),
     descriptionInput: document.getElementById("descriptionInput"),
@@ -22,14 +26,17 @@
     adminProducts: document.getElementById("adminProducts")
   };
 
-  let client = null;
+  const state = {
+    client: null,
+    editingProduct: null
+  };
 
   document.addEventListener("DOMContentLoaded", init);
 
   async function init() {
-    client = window.IGGY.getSupabaseClient();
+    state.client = window.IGGY.getSupabaseClient();
 
-    if (!client) {
+    if (!state.client) {
       els.setupWarning.hidden = false;
       els.loginMessage.textContent = "Supabase 未設定のため、管理者ログインと商品登録はまだ使えません。";
       els.loginButton.disabled = true;
@@ -45,15 +52,16 @@
     els.loginButton.addEventListener("click", loginWithPassword);
     els.magicLinkButton.addEventListener("click", sendMagicLink);
     els.logoutButton.addEventListener("click", logout);
-    els.productForm.addEventListener("submit", createProduct);
+    els.productForm.addEventListener("submit", saveProduct);
+    els.cancelEditButton.addEventListener("click", resetForm);
 
-    client.auth.onAuthStateChange(() => {
+    state.client.auth.onAuthStateChange(() => {
       refreshSession();
     });
   }
 
   async function refreshSession() {
-    const { data } = await client.auth.getSession();
+    const { data } = await state.client.auth.getSession();
     const session = data.session;
 
     if (session) {
@@ -81,7 +89,7 @@
       return;
     }
 
-    const { error } = await client.auth.signInWithPassword({ email, password });
+    const { error } = await state.client.auth.signInWithPassword({ email, password });
 
     if (error) {
       setMessage(els.loginMessage, error.message, true);
@@ -101,7 +109,7 @@
       return;
     }
 
-    const { error } = await client.auth.signInWithOtp({
+    const { error } = await state.client.auth.signInWithOtp({
       email,
       options: {
         emailRedirectTo: window.location.href
@@ -117,31 +125,37 @@
   }
 
   async function logout() {
-    await client.auth.signOut();
+    await state.client.auth.signOut();
+    resetForm();
     await refreshSession();
   }
 
-  async function createProduct(event) {
+  async function saveProduct(event) {
     event.preventDefault();
     clearMessage(els.formMessage);
 
+    const isEditing = Boolean(state.editingProduct);
     const file = els.imageInput.files[0];
 
-    if (!file) {
-      setMessage(els.formMessage, "商品画像を選択してください。", true);
+    if (!isEditing && !file) {
+      setMessage(els.formMessage, "新規登録時は商品画像を選択してください。", true);
       return;
     }
 
-    const submitButton = els.productForm.querySelector("button[type='submit']");
-    submitButton.disabled = true;
-    submitButton.textContent = "登録中...";
+    els.submitButton.disabled = true;
+    els.submitButton.textContent = isEditing ? "保存中..." : "登録中...";
 
     try {
-      const imageUrl = await uploadImage(file);
+      let imageUrl = state.editingProduct ? state.editingProduct.image_url : "";
+
+      if (file) {
+        imageUrl = await uploadImage(file);
+      }
 
       const payload = {
         brand: els.brandInput.value.trim(),
         category: els.categoryInput.value,
+        condition_tag: els.conditionInput.value,
         name: els.nameInput.value.trim(),
         reference_price: Number(els.priceInput.value),
         description: els.descriptionInput.value.trim(),
@@ -149,22 +163,37 @@
         published: els.publishedInput.checked
       };
 
-      const { error } = await client.from("products").insert(payload);
+      if (isEditing) {
+        await updateProduct(state.editingProduct.id, payload);
+        setMessage(els.formMessage, "商品情報を保存しました。");
+      } else {
+        await insertProduct(payload);
+        setMessage(els.formMessage, "商品を登録しました。");
+      }
 
-      if (error) throw error;
-
-      els.productForm.reset();
-      els.publishedInput.checked = true;
-
-      setMessage(els.formMessage, "商品を登録しました。");
+      resetForm();
       await loadAdminProducts();
     } catch (error) {
       console.error(error);
-      setMessage(els.formMessage, error.message || "登録に失敗しました。", true);
+      setMessage(els.formMessage, error.message || "保存に失敗しました。", true);
     } finally {
-      submitButton.disabled = false;
-      submitButton.textContent = "登録する";
+      els.submitButton.disabled = false;
+      els.submitButton.textContent = state.editingProduct ? "保存する" : "登録する";
     }
+  }
+
+  async function insertProduct(payload) {
+    const { error } = await state.client.from("products").insert(payload);
+    if (error) throw error;
+  }
+
+  async function updateProduct(id, payload) {
+    const { error } = await state.client
+      .from("products")
+      .update(payload)
+      .eq("id", id);
+
+    if (error) throw error;
   }
 
   async function uploadImage(file) {
@@ -177,7 +206,7 @@
 
     const filePath = `${Date.now()}-${safeName}.${extension}`;
 
-    const { error: uploadError } = await client.storage
+    const { error: uploadError } = await state.client.storage
       .from(bucket)
       .upload(filePath, file, {
         cacheControl: "3600",
@@ -186,19 +215,18 @@
 
     if (uploadError) throw uploadError;
 
-    const { data } = client.storage.from(bucket).getPublicUrl(filePath);
-
+    const { data } = state.client.storage.from(bucket).getPublicUrl(filePath);
     return data.publicUrl;
   }
 
   async function loadAdminProducts() {
     els.adminProducts.innerHTML = "読み込み中...";
 
-    const { data, error } = await client
+    const { data, error } = await state.client
       .from("products")
       .select("*")
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(100);
 
     if (error) {
       els.adminProducts.innerHTML = `<p class="form-message error">${escapeHtml(error.message)}</p>`;
@@ -216,20 +244,34 @@
       const row = document.createElement("article");
       row.className = "admin-product-row";
 
+      const conditionTag = product.condition_tag || "A";
+
       row.innerHTML = `
         <img src="${escapeAttribute(product.image_url)}" alt="${escapeAttribute(product.name)}" loading="lazy" />
         <div>
-          <p class="admin-product-title">${escapeHtml(product.brand)} / ${escapeHtml(product.category)}</p>
-          <p class="admin-product-meta">${escapeHtml(product.name)} ・ 参考上代：${formatPrice(product.reference_price)} ・ ${product.published ? "公開中" : "非公開"}</p>
+          <p class="admin-product-title">
+            ${escapeHtml(product.brand)} / ${escapeHtml(product.category)}
+            <span class="admin-condition-tag">状態 ${escapeHtml(conditionTag)}</span>
+          </p>
+          <p class="admin-product-meta">
+            ${escapeHtml(product.name)} ・ 参考上代：${formatPrice(product.reference_price)} ・ ${product.published ? "公開中" : "非公開"}
+          </p>
         </div>
-        <button class="small-danger" type="button">削除</button>
+        <div class="admin-row-actions">
+          <button class="secondary-button compact-button edit-button" type="button">編集</button>
+          <button class="small-danger" type="button">削除</button>
+        </div>
       `;
 
-      row.querySelector("button").addEventListener("click", async () => {
+      row.querySelector(".edit-button").addEventListener("click", () => {
+        startEdit(product);
+      });
+
+      row.querySelector(".small-danger").addEventListener("click", async () => {
         const ok = window.confirm(`「${product.name}」を削除しますか？`);
         if (!ok) return;
 
-        const { error: deleteError } = await client
+        const { error: deleteError } = await state.client
           .from("products")
           .delete()
           .eq("id", product.id);
@@ -239,11 +281,52 @@
           return;
         }
 
+        if (state.editingProduct && state.editingProduct.id === product.id) {
+          resetForm();
+        }
+
         await loadAdminProducts();
       });
 
       els.adminProducts.appendChild(row);
     });
+  }
+
+  function startEdit(product) {
+    state.editingProduct = product;
+
+    els.formTitle.textContent = "商品を編集";
+    els.submitButton.textContent = "保存する";
+    els.cancelEditButton.hidden = false;
+
+    els.brandInput.value = product.brand || "";
+    els.categoryInput.value = product.category || "";
+    els.conditionInput.value = product.condition_tag || "A";
+    els.nameInput.value = product.name || "";
+    els.priceInput.value = product.reference_price || 0;
+    els.descriptionInput.value = product.description || "";
+    els.publishedInput.checked = Boolean(product.published);
+    els.imageInput.value = "";
+
+    clearMessage(els.formMessage);
+
+    window.scrollTo({
+      top: els.productFormWrap.offsetTop - 100,
+      behavior: "smooth"
+    });
+  }
+
+  function resetForm() {
+    state.editingProduct = null;
+
+    els.productForm.reset();
+    els.publishedInput.checked = true;
+    els.conditionInput.value = "A";
+    els.formTitle.textContent = "商品を追加";
+    els.submitButton.textContent = "登録する";
+    els.cancelEditButton.hidden = true;
+
+    clearMessage(els.formMessage);
   }
 
   function setMessage(element, message, isError) {

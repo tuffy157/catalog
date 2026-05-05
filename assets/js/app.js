@@ -85,7 +85,10 @@
 
     els.searchToggle.addEventListener("click", () => {
       els.searchInput.focus();
-      window.scrollTo({ top: document.getElementById("toolbar").offsetTop - 90, behavior: "smooth" });
+      window.scrollTo({
+        top: document.getElementById("toolbar").offsetTop - 90,
+        behavior: "smooth"
+      });
     });
   }
 
@@ -139,7 +142,8 @@
         product.brand,
         product.category,
         product.name,
-        product.description
+        product.description,
+        product.condition_tag
       ].some((value) => normalize(value).includes(q));
 
       const matchesBrand = !state.brand || product.brand === state.brand;
@@ -173,15 +177,18 @@
 
     const productId = String(product.id);
     const isFavorite = state.favorites.has(productId);
+    const detailUrl = `./product.html?id=${encodeURIComponent(productId)}`;
+    const conditionTag = product.condition_tag || "A";
 
     card.innerHTML = `
-      <a class="product-image-link" href="#" aria-label="${escapeHtml(product.name)}">
+      <a class="product-image-link" href="${detailUrl}" aria-label="${escapeHtml(product.name)}">
         <img
           class="product-image"
           src="${escapeAttribute(product.image_url)}"
           alt="${escapeAttribute(product.brand)} ${escapeAttribute(product.name)}"
           loading="lazy"
         />
+        <span class="condition-badge condition-${escapeAttribute(conditionTag)}">状態 ${escapeHtml(conditionTag)}</span>
       </a>
 
       <button class="favorite-button ${isFavorite ? "active" : ""}" type="button" aria-label="お気に入り">

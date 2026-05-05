@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tuffy157 | Product</title>
+  <meta name="description" content="tuffy157の商品詳細ページです。" />
+  <link rel="stylesheet" href="./assets/css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <a class="plain-back" href="./index.html">← Catalog</a>
+    <a class="brand-logo" href="./index.html">tuffy157</a>
+    <div class="header-actions">
+      <a class="admin-link" href="./admin.html">Admin</a>
+    </div>
+  </header>
+
+  <main class="product-detail-main">
+    <section class="product-detail" id="productDetail" aria-live="polite">
+      <p class="form-message">読み込み中...</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>© tuffy157</p>
+    <p>Reference prices only. Purchase function is not available.</p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./assets/js/config.js"></script>
+  <script src="./assets/js/supabase.js"></script>
+  <script src="./assets/js/products.js"></script>
+  <script src="./assets/js/product.js"></script>
+</body>
+</html>

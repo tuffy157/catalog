@@ -19,16 +19,15 @@
   <main class="admin-main">
     <section class="admin-panel">
       <p class="eyebrow">Admin</p>
-      <h1>商品登録</h1>
+      <h1>商品管理</h1>
       <p class="admin-note">
-        Supabase を設定すると、画像アップロード・商品登録・公開管理がこの画面からできます。
+        商品の登録・編集・削除ができます。画像を変更しない編集の場合は、画像を選択しなくてOKです。
       </p>
 
       <div class="setup-warning" id="setupWarning" hidden>
         <strong>Supabase が未設定です。</strong>
         <p>
-          <code>assets/js/config.js</code> に Supabase URL と anon key を設定してください。
-          未設定のままでも公開ページは example 商品で表示されます。
+          <code>assets/js/config.js</code> に Supabase URL と publishable key を設定してください。
         </p>
       </div>
 
@@ -42,7 +41,7 @@
 
         <label>
           Password
-          <input id="passwordInput" type="password" placeholder="パスワードログインを使う場合" autocomplete="current-password" />
+          <input id="passwordInput" type="password" placeholder="パスワード" autocomplete="current-password" />
         </label>
 
         <div class="button-row">
@@ -54,12 +53,18 @@
       </section>
 
       <section class="product-form-wrap" id="productFormWrap" hidden>
-        <h2>商品を追加</h2>
+        <div class="form-heading-row">
+          <h2 id="formTitle">商品を追加</h2>
+          <button class="secondary-button compact-button" id="cancelEditButton" type="button" hidden>
+            編集をキャンセル
+          </button>
+        </div>
 
         <form id="productForm" class="product-form">
           <label>
             商品画像
-            <input id="imageInput" name="image" type="file" accept="image/*" required />
+            <input id="imageInput" name="image" type="file" accept="image/*" />
+            <span class="input-help">新規登録時は必須。編集時は変更したい場合だけ選択してください。</span>
           </label>
 
           <label>
@@ -86,6 +91,15 @@
           </label>
 
           <label>
+            状態タグ
+            <select id="conditionInput" name="condition" required>
+              <option value="A">A：良い状態</option>
+              <option value="B">B：通常使用感あり</option>
+              <option value="C">C：使用感・ダメージあり</option>
+            </select>
+          </label>
+
+          <label>
             商品名
             <input id="nameInput" name="name" type="text" placeholder="例：Oversized Tee" required />
           </label>
@@ -97,7 +111,7 @@
 
           <label>
             メモ・説明
-            <textarea id="descriptionInput" name="description" rows="4" placeholder="素材、シーズン、状態など"></textarea>
+            <textarea id="descriptionInput" name="description" rows="5" placeholder="素材、シーズン、状態、補足情報など"></textarea>
           </label>
 
           <label class="checkbox-label">
@@ -105,7 +119,7 @@
             公開する
           </label>
 
-          <button class="primary-button" type="submit">登録する</button>
+          <button class="primary-button" id="submitButton" type="submit">登録する</button>
           <p class="form-message" id="formMessage"></p>
         </form>
       </section>
